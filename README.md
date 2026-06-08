@@ -1,46 +1,75 @@
-# ERP Agri — Frontend
+# Nuxt Minimal Starter
 
-Frontend aplikasi ERP Perkebunan Kelapa Sawit (rebuild dari sistem legacy PHP/OWL).
+Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
 
-Backend: https://github.com/niconnv/ERP-BACKEND-AGRI (Golang modular monolith, REST API `/api/v1/...`)
+## Setup
 
-## Tech Stack (FINAL — keputusan arsitektur)
+Make sure to install dependencies:
 
-| Area | Pilihan |
-|------|---------|
-| Framework | **Nuxt 3** (SPA mode, `ssr: false`) |
-| Styling | **Tailwind CSS** (utility-first, density control) |
-| Design System | **Custom-built** (compact/data-dense ERP, TIDAK pakai template) |
-| Table | **TanStack Table** (sort, filter, group, paginate, virtual scroll) |
-| Virtual scroll | **TanStack Virtual** (data besar) |
-| UI Primitives | **Radix Vue** (dropdown, dialog, tooltip, popover) |
-| Form | **FormKit** (handling + validation) |
-| Charts | **ECharts** (dashboard, visualisasi) |
-| Utils | **VueUse** (composables) |
-| State | **Pinia** |
+```bash
+# npm
+npm install
 
-## Design System — Compact / Data-Dense
+# pnpm
+pnpm install
 
-Referensi visual: density level ala Droplet (compact, data-dense ERP).
+# yarn
+yarn install
 
-- Font: 12-13px tabel, 14px heading
-- Row height: 32-36px
-- Spacing: 4px base, padding compact
-- Sidebar: narrow (~220px)
-- Responsive: support tablet & handphone (bukan APK terpisah)
+# bun
+bun install
+```
 
-## Arsitektur
+## Development Server
 
-- Frontend SPA terpisah dari backend, komunikasi via REST API
-- Auth: JWT Bearer (access 24h + refresh 7d)
-- RBAC enforcement: server-side; UI hanya gating tampilan
-- Multi-tenant ready (tenant_id = PT, di bawah 1 holding)
+Start the development server on `http://localhost:3000`:
 
-## Prinsip Kode
+```bash
+# npm
+npm run dev
 
-- Clean code, komentar in-code yang jelas untuk kemudahan maintenance
-- Naming konsisten dengan backend module code (sdm, kbn, acc, dll)
+# pnpm
+pnpm dev
 
-## Status
+# yarn
+yarn dev
 
-🚧 Phase frontend sedang dikerjakan. Repo diinisialisasi sebagai fondasi.
+# bun
+bun run dev
+```
+
+## Production
+
+Build the application for production:
+
+```bash
+# npm
+npm run build
+
+# pnpm
+pnpm build
+
+# yarn
+yarn build
+
+# bun
+bun run build
+```
+
+Locally preview production build:
+
+```bash
+# npm
+npm run preview
+
+# pnpm
+pnpm preview
+
+# yarn
+yarn preview
+
+# bun
+bun run preview
+```
+
+Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
