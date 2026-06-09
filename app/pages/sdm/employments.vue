@@ -1,48 +1,85 @@
 <script setup lang="ts">
-import type { DataTableColumn, DataTablePaginationMeta, DataTableSortState } from '~/components/table/data-table.types'
-
-interface EmploymentRow extends Record<string, unknown> {
-  id: string
-  noInduk: string
-  name: string
-  type: string
-  joinDate: string
-  contractEnd: string
-  status: 'Permanent' | 'Contract' | 'Probation'
-}
+import { createColumnHelper } from '@tanstack/vue-table'
+import { useDataTable } from '~/composables/useDataTable'
+import { formatNoInduk, formatDate } from '~/utils/format'
 
 definePageMeta({ permission: 'sdm.employments.view' })
 
 const { can } = usePermission()
-const sort = ref<DataTableSortState>({ key: 'name', direction: 'asc' })
+
+// --- Column helper + definitions ---
+interface EmploymentRow {
+  karyawan_id: string
+  person_id: string
+  nama: string
+  tipe_karyawan?: string | null
+  tanggal_masuk?: string | null
+  tanggal_akhir_kontrak?: string | null
+  status_kerja?: string | null
+  [key: string]: unknown
+}
+
+const columnHelper = createColumnHelper<EmploymentRow>()
+
+const columns = computed(() => [
+  columnHelper.accessor('person_id', {
+    header: 'No Induk',
+    cell: (info) => formatNoInduk(info.getValue()),
+    enableSorting: true,
+    meta: { width: '120px' },
+    size: 120,
+  }),
+  columnHelper.accessor('nama', {
+    header: 'Nama',
+    enableSorting: true,
+  }),
+  columnHelper.accessor('tipe_karyawan', {
+    header: 'Tipe',
+    cell: (info) => info.getValue() || '-',
+    meta: { width: '100px' },
+    size: 100,
+  }),
+  columnHelper.accessor('tanggal_masuk', {
+    header: 'Masuk',
+    cell: (info) => {
+      const val = info.getValue()
+      return val ? formatDate(val) : '-'
+    },
+    enableSorting: true,
+    meta: { width: '120px' },
+    size: 120,
+  }),
+  columnHelper.accessor('tanggal_akhir_kontrak', {
+    header: 'Akhir Kontrak',
+    cell: (info) => {
+      const val = info.getValue()
+      return val ? formatDate(val) : '-'
+    },
+    meta: { width: '130px' },
+    size: 130,
+  }),
+  columnHelper.accessor('status_kerja', {
+    header: 'Status',
+    cell: (info) => info.getValue() || '-',
+    meta: { width: '120px', align: 'center' },
+    size: 120,
+  }),
+])
+
+// --- DataTable ---
+const { table, loading, error, refresh, totalCount, pageCount, page, search } = useDataTable<EmploymentRow>(
+  '/sdm/employments',
+  columns.value,
+  20,
+)
+
 const selected = ref<EmploymentRow | null>(null)
 
-const rows: EmploymentRow[] = [
-  { id: 'e-001', noInduk: 'sdm0001', name: 'Andi Saputra', type: 'SKU', joinDate: '2021-01-10', contractEnd: '-', status: 'Permanent' },
-  { id: 'e-002', noInduk: 'sdm0002', name: 'Maya Lestari', type: 'PKWT', joinDate: '2024-07-01', contractEnd: '2026-06-30', status: 'Contract' },
-  { id: 'e-003', noInduk: 'sdm0004', name: 'Rina Oktavia', type: 'Probation', joinDate: '2026-05-01', contractEnd: '2026-08-01', status: 'Probation' },
-]
-
-const columns: DataTableColumn<EmploymentRow>[] = [
-  { key: 'noInduk', label: 'No Induk', sortable: true, width: '120px' },
-  { key: 'name', label: 'Nama', sortable: true },
-  { key: 'type', label: 'Tipe', width: '100px' },
-  { key: 'joinDate', label: 'Masuk', sortable: true, width: '120px' },
-  { key: 'contractEnd', label: 'Akhir Kontrak', width: '130px' },
-  { key: 'status', label: 'Status', align: 'center', width: '120px' },
-]
-
-const pagination: DataTablePaginationMeta = { page: 1, perPage: rows.length, total: rows.length, from: 1, to: rows.length, hasMore: false }
-
-const sortedRows = computed(() => {
-  const direction = sort.value.direction === 'asc' ? 1 : -1
-  return [...rows].sort((left, right) => String(left[sort.value.key] ?? '').localeCompare(String(right[sort.value.key] ?? '')) * direction)
-})
-
-function badgeClass(status: EmploymentRow['status']) {
-  if (status === 'Permanent') return 'erp-badge--success'
-  if (status === 'Contract') return 'erp-badge--info'
-  return 'erp-badge--warn'
+function badgeClass(status: string | null | undefined) {
+  if (status === 'AKTIF') return 'erp-badge--success'
+  if (status === 'KONTRAK') return 'erp-badge--info'
+  if (status === 'PROBATION') return 'erp-badge--warn'
+  return 'erp-badge'
 }
 </script>
 
@@ -53,27 +90,49 @@ function badgeClass(status: EmploymentRow['status']) {
         <h1 class="erp-page-title">SDM · Employments</h1>
         <p class="erp-muted">Status kerja, tipe karyawan, tanggal masuk, dan kontrak.</p>
       </div>
-      <button v-if="can('sdm.employments.create')" class="erp-btn erp-btn--primary" type="button">Tambah Employment</button>
+      <button v-if="can('sdm.employments.create')" class="erp-btn erp-btn--primary" type="button">
+        Tambah Employment
+      </button>
     </header>
 
     <section class="erp-card">
       <div class="erp-card__header">Riwayat Employment</div>
       <div class="erp-card__body">
-        <DataTable :columns="columns" :rows="sortedRows" :sort="sort" :pagination="pagination" row-key="id" @sort="sort = $event">
-          <template #cell-noInduk="{ value }"><span>{{ formatNoInduk(String(value)) }}</span></template>
-          <template #cell-joinDate="{ value }"><span>{{ formatDate(String(value)) }}</span></template>
-          <template #cell-contractEnd="{ value }"><span>{{ value === '-' ? '-' : formatDate(String(value)) }}</span></template>
-          <template #cell-status="{ row }"><span class="erp-badge" :class="badgeClass(row.status)">{{ row.status }}</span></template>
-          <template #actions="{ row }"><button class="erp-btn erp-btn--ghost" type="button" @click="selected = row">View</button></template>
+        <DataTable :table="table">
+          <template #cell-status_kerja="{ row }">
+            <span class="erp-badge" :class="badgeClass(row.original.status_kerja)">
+              {{ row.original.status_kerja || '-' }}
+            </span>
+          </template>
+          <template #actions="{ row }">
+            <button class="erp-btn erp-btn--ghost" type="button" @click="selected = row.original">
+              View
+            </button>
+          </template>
         </DataTable>
+
+        <TablePagination
+          :page="page"
+          :page-count="pageCount"
+          :total-count="totalCount"
+          :loading="loading"
+          @page-change="page = $event"
+        />
       </div>
     </section>
 
     <div v-if="selected" class="erp-modal" role="dialog" aria-modal="true">
       <div class="erp-modal__panel">
-        <div class="erp-modal__header"><h2 class="erp-modal__title">Detail Employment</h2><button class="erp-modal__close" type="button" @click="selected = null">×</button></div>
-        <div class="erp-modal__body"><pre class="erp-code">{{ selected }}</pre></div>
-        <div class="erp-modal__footer"><button class="erp-btn" type="button" @click="selected = null">Tutup</button></div>
+        <div class="erp-modal__header">
+          <h2 class="erp-modal__title">Detail Employment</h2>
+          <button class="erp-modal__close" type="button" @click="selected = null">×</button>
+        </div>
+        <div class="erp-modal__body">
+          <pre class="erp-code">{{ selected }}</pre>
+        </div>
+        <div class="erp-modal__footer">
+          <button class="erp-btn" type="button" @click="selected = null">Tutup</button>
+        </div>
       </div>
     </div>
   </div>
