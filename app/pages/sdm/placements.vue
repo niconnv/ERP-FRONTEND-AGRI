@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { createColumnHelper } from '@tanstack/vue-table'
 import { useDataTable } from '~/composables/useDataTable'
+import { useFormDialog } from '~/composables/useFormDialog'
+import { useColumnVisibility } from '~/composables/useColumnVisibility'
 import { formatNoInduk, formatDate } from '~/utils/format'
+import PlacementFormDialog from '~/components/forms/PlacementFormDialog.vue'
 
 definePageMeta({ permission: 'sdm.placements.view' })
 
@@ -72,7 +75,53 @@ const { table, loading, error, refresh, totalCount, pageCount, page, search } = 
   20,
 )
 
+// --- Column Visibility (FE07-07) ---
+const { visibility: columnVisibility } = useColumnVisibility('sdm-placements', [
+  'person_id',
+  'nama',
+  'unit_kerja',
+  'divisi',
+  'departemen',
+  'tanggal_efektif',
+])
+
+watch(columnVisibility, (vis) => {
+  table.setColumnVisibility(vis)
+}, { immediate: true })
+
 const selected = ref<PlacementRow | null>(null)
+
+// --- Form Dialog (FE07-06) ---
+type PlacementDialogMode = 'create' | 'transfer'
+
+const formDialog = useFormDialog<PlacementRow>({
+  async onSubmit(data, mode) {
+    const dialogMode = mode as PlacementDialogMode
+    
+    if (dialogMode === 'create') {
+      await useApi('/sdm/placements', {
+        method: 'POST',
+        body: data,
+      })
+    } else if (dialogMode === 'transfer') {
+      await useApi('/sdm/placements/transfer', {
+        method: 'POST',
+        body: data,
+      })
+    }
+    
+    await refresh()
+  },
+})
+
+function handleCreate() {
+  formDialog.open()
+}
+
+function handleTransfer(row: any) {
+  (formDialog as any).mode.value = 'transfer'
+  formDialog.edit(row.original)
+}
 </script>
 
 <template>
@@ -82,7 +131,7 @@ const selected = ref<PlacementRow | null>(null)
         <h1 class="erp-page-title">SDM · Placements</h1>
         <p class="erp-muted">Snapshot penempatan untuk org-scope, payroll, dan laporan historis.</p>
       </div>
-      <button v-if="can('sdm.placements.create')" class="erp-btn erp-btn--primary" type="button">
+      <button v-if="can('sdm.placements.create')" class="erp-btn erp-btn--primary" type="button" @click="handleCreate">
         Tambah Placement
       </button>
     </header>
@@ -94,6 +143,9 @@ const selected = ref<PlacementRow | null>(null)
           <template #actions="{ row }">
             <button class="erp-btn erp-btn--ghost" type="button" @click="selected = row.original">
               View
+            </button>
+            <button v-if="can('sdm.placements.transfer')" class="erp-btn erp-btn--ghost erp-btn--sm" type="button" @click="handleTransfer(row)">
+              Transfer
             </button>
           </template>
         </DataTable>
@@ -107,6 +159,16 @@ const selected = ref<PlacementRow | null>(null)
         />
       </div>
     </section>
+
+    <!-- Form Dialog (FE07-06) -->
+    <PlacementFormDialog
+      :open="formDialog.isOpen.value"
+      :mode="(formDialog.mode.value as any)"
+      :initial-data="(formDialog.currentItem.value as any)"
+      :submitting="formDialog.submitting.value"
+      @close="formDialog.close()"
+      @submit="(data: any) => formDialog.submit(data)"
+    />
 
     <div v-if="selected" class="erp-modal" role="dialog" aria-modal="true">
       <div class="erp-modal__panel">

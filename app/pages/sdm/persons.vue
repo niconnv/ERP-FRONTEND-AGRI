@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { createColumnHelper } from '@tanstack/vue-table'
 import { useDataTable } from '~/composables/useDataTable'
+import { useFormDialog } from '~/composables/useFormDialog'
+import { useColumnVisibility } from '~/composables/useColumnVisibility'
 import { formatNoInduk } from '~/utils/format'
+import PersonFormDialog from '~/components/forms/PersonFormDialog.vue'
 
 definePageMeta({ permission: 'sdm.persons.view' })
 
@@ -66,7 +69,51 @@ const { table, loading, error, refresh, totalCount, pageCount, page, search } = 
   20,
 )
 
+// --- Column Visibility (FE07-07) ---
+const { visibility: columnVisibility } = useColumnVisibility('sdm-persons', [
+  'person_id',
+  'nama',
+  'jenkel',
+  'agama',
+  'no_hp',
+])
+
+// Sync visibility to table
+watch(columnVisibility, (vis) => {
+  table.setColumnVisibility(vis)
+}, { immediate: true })
+
 const selected = ref<PersonRow | null>(null)
+
+// --- Form Dialog (FE07-04) ---
+const formDialog = useFormDialog<PersonRow>({
+  async onSubmit(data, mode) {
+    const endpoint = mode === 'create' ? '/sdm/persons' : `/sdm/persons/${data.person_id}`
+    const method = mode === 'create' ? 'POST' : 'PUT'
+    
+    await useApi(endpoint, {
+      method,
+      body: data,
+    })
+    
+    await refresh()
+  },
+  async onDelete(item) {
+    await useApi(`/sdm/persons/${item.person_id}`, {
+      method: 'DELETE',
+    })
+    
+    await refresh()
+  },
+})
+
+function handleCreate() {
+  formDialog.open()
+}
+
+function handleEdit(row: any) {
+  formDialog.edit(row.original as PersonRow)
+}
 </script>
 
 <template>
@@ -76,7 +123,7 @@ const selected = ref<PersonRow | null>(null)
         <h1 class="erp-page-title">SDM · Persons</h1>
         <p class="erp-muted">Master biodata karyawan. Server-side pagination via TanStack Table.</p>
       </div>
-      <button v-if="can('sdm.persons.create')" class="erp-btn erp-btn--primary" type="button">Tambah Person</button>
+      <button v-if="can('sdm.persons.create')" class="erp-btn erp-btn--primary" type="button" @click="handleCreate">Tambah Person</button>
     </header>
 
     <section class="erp-card">
@@ -93,7 +140,8 @@ const selected = ref<PersonRow | null>(null)
       <div class="erp-card__body">
         <DataTable :table="table" :loading="loading" :error="error" row-key="person_id" @retry="refresh">
           <template #actions="{ row }">
-            <button class="erp-btn erp-btn--ghost erp-btn--sm" type="button" @click="selected = row">Detail</button>
+            <button class="erp-btn erp-btn--ghost erp-btn--sm" type="button" @click="selected = row.original">Detail</button>
+            <button v-if="can('sdm.persons.update')" class="erp-btn erp-btn--ghost erp-btn--sm" type="button" @click="handleEdit(row)">Edit</button>
           </template>
         </DataTable>
         <TablePagination
@@ -105,6 +153,17 @@ const selected = ref<PersonRow | null>(null)
         />
       </div>
     </section>
+
+    <!-- Form Dialog (FE07-04) -->
+    <PersonFormDialog
+      :open="formDialog.isOpen.value"
+      :mode="formDialog.mode.value"
+      :initial-data="(formDialog.currentItem.value as any)"
+      :submitting="formDialog.submitting.value"
+      @close="formDialog.close()"
+      @submit="(data: any) => formDialog.submit(data)"
+      @delete="(personId: string) => formDialog.deleteItem({ person_id: personId } as any)"
+    />
 
     <div v-if="selected" class="erp-modal" role="dialog" aria-modal="true" @click.self="selected = null">
       <div class="erp-modal__panel">

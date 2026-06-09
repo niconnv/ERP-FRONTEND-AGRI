@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { createColumnHelper } from '@tanstack/vue-table'
 import { useDataTable } from '~/composables/useDataTable'
+import { useFormDialog } from '~/composables/useFormDialog'
+import { useColumnVisibility } from '~/composables/useColumnVisibility'
 import { formatNoInduk, formatDate } from '~/utils/format'
+import EmploymentFormDialog from '~/components/forms/EmploymentFormDialog.vue'
 
 definePageMeta({ permission: 'sdm.employments.view' })
 
@@ -73,7 +76,58 @@ const { table, loading, error, refresh, totalCount, pageCount, page, search } = 
   20,
 )
 
+// --- Column Visibility (FE07-07) ---
+const { visibility: columnVisibility } = useColumnVisibility('sdm-employments', [
+  'person_id',
+  'nama',
+  'tipe_karyawan',
+  'tanggal_masuk',
+  'tanggal_akhir_kontrak',
+  'status_kerja',
+])
+
+watch(columnVisibility, (vis) => {
+  table.setColumnVisibility(vis)
+}, { immediate: true })
+
 const selected = ref<EmploymentRow | null>(null)
+
+// --- Form Dialog (FE07-05) ---
+type EmploymentDialogMode = 'create' | 'terminate' | 'rehire'
+
+const formDialog = useFormDialog<EmploymentRow>({
+  async onSubmit(data, mode) {
+    const dialogMode = mode as EmploymentDialogMode
+    
+    if (dialogMode === 'create') {
+      await useApi('/sdm/employments', {
+        method: 'POST',
+        body: data,
+      })
+    } else if (dialogMode === 'terminate') {
+      await useApi(`/sdm/employments/${data.karyawan_id}/terminate`, {
+        method: 'POST',
+        body: { alasan_berhenti: data.alasan_berhenti },
+      })
+    } else if (dialogMode === 'rehire') {
+      await useApi('/sdm/employments/rehire', {
+        method: 'POST',
+        body: data,
+      })
+    }
+    
+    await refresh()
+  },
+})
+
+function handleCreate() {
+  formDialog.open()
+}
+
+function handleTerminate(row: any) {
+  (formDialog as any).mode.value = 'terminate'
+  formDialog.edit(row.original)
+}
 
 function badgeClass(status: string | null | undefined) {
   if (status === 'AKTIF') return 'erp-badge--success'
@@ -90,7 +144,7 @@ function badgeClass(status: string | null | undefined) {
         <h1 class="erp-page-title">SDM · Employments</h1>
         <p class="erp-muted">Status kerja, tipe karyawan, tanggal masuk, dan kontrak.</p>
       </div>
-      <button v-if="can('sdm.employments.create')" class="erp-btn erp-btn--primary" type="button">
+      <button v-if="can('sdm.employments.create')" class="erp-btn erp-btn--primary" type="button" @click="handleCreate">
         Tambah Employment
       </button>
     </header>
@@ -108,6 +162,9 @@ function badgeClass(status: string | null | undefined) {
             <button class="erp-btn erp-btn--ghost" type="button" @click="selected = row.original">
               View
             </button>
+            <button v-if="can('sdm.employments.terminate') && row.original.status_kerja === 'AKTIF'" class="erp-btn erp-btn--ghost erp-btn--sm" type="button" @click="handleTerminate(row)">
+              Terminate
+            </button>
           </template>
         </DataTable>
 
@@ -120,6 +177,16 @@ function badgeClass(status: string | null | undefined) {
         />
       </div>
     </section>
+
+    <!-- Form Dialog (FE07-05) -->
+    <EmploymentFormDialog
+      :open="formDialog.isOpen.value"
+      :mode="(formDialog.mode.value as any)"
+      :initial-data="(formDialog.currentItem.value as any)"
+      :submitting="formDialog.submitting.value"
+      @close="formDialog.close()"
+      @submit="(data: any) => formDialog.submit(data)"
+    />
 
     <div v-if="selected" class="erp-modal" role="dialog" aria-modal="true">
       <div class="erp-modal__panel">
