@@ -1,47 +1,71 @@
 <script setup lang="ts">
-import type { DataTableColumn, DataTablePaginationMeta, DataTableSortState } from '~/components/table/data-table.types'
-
-interface PersonRow extends Record<string, unknown> {
-  id: string
-  noInduk: string
-  name: string
-  org: string
-  position: string
-  status: 'Aktif' | 'Kontrak' | 'Nonaktif'
-}
+import { createColumnHelper } from '@tanstack/vue-table'
+import { useDataTable } from '~/composables/useDataTable'
+import { formatNoInduk } from '~/utils/format'
 
 definePageMeta({ permission: 'sdm.persons.view' })
 
 const { can } = usePermission()
-const sort = ref<DataTableSortState>({ key: 'noInduk', direction: 'asc' })
-const selected = ref<PersonRow | null>(null)
 
-const rows: PersonRow[] = [
-  { id: 'p-001', noInduk: 'sdm0001', name: 'Andi Saputra', org: 'EST-AFD01', position: 'Mandor Panen', status: 'Aktif' },
-  { id: 'p-002', noInduk: 'sdm0002', name: 'Maya Lestari', org: 'PKS-LAB', position: 'Analis Lab', status: 'Kontrak' },
-  { id: 'p-003', noInduk: 'sdm0003', name: 'Budi Santoso', org: 'HO-HR', position: 'Admin HR', status: 'Aktif' },
-]
-
-const columns: DataTableColumn<PersonRow>[] = [
-  { key: 'noInduk', label: 'No Induk', sortable: true, width: '120px' },
-  { key: 'name', label: 'Nama', sortable: true },
-  { key: 'org', label: 'Org', sortable: true, width: '120px' },
-  { key: 'position', label: 'Jabatan', width: '160px' },
-  { key: 'status', label: 'Status', align: 'center', width: '110px' },
-]
-
-const pagination: DataTablePaginationMeta = { page: 1, perPage: rows.length, total: rows.length, from: 1, to: rows.length, hasMore: false }
-
-const sortedRows = computed(() => {
-  const direction = sort.value.direction === 'asc' ? 1 : -1
-  return [...rows].sort((left, right) => String(left[sort.value.key] ?? '').localeCompare(String(right[sort.value.key] ?? '')) * direction)
-})
-
-function badgeClass(status: PersonRow['status']) {
-  if (status === 'Aktif') return 'erp-badge--success'
-  if (status === 'Kontrak') return 'erp-badge--info'
-  return 'erp-badge--warn'
+// --- Column helper + definitions ---
+interface PersonRow {
+  person_id: string
+  nama: string
+  jenkel?: string | null | undefined
+  agama?: string | null | undefined
+  no_hp?: string | null | undefined
+  email?: string | null | undefined
 }
+
+const columnHelper = createColumnHelper<PersonRow>()
+
+const columns = computed(() => [
+  columnHelper.accessor('person_id', {
+    header: 'No Induk',
+    cell: (info) => formatNoInduk(info.getValue()),
+    enableSorting: true,
+    meta: { width: '120px' },
+    size: 120,
+  }),
+  columnHelper.accessor('nama', {
+    header: 'Nama',
+    cell: (info) => info.getValue() || '-',
+    enableSorting: true,
+  }),
+  columnHelper.accessor('jenkel' as any, {
+    id: 'jenkel',
+    header: 'JK',
+    cell: (info) => info.getValue() || '-',
+    enableSorting: false,
+    meta: { align: 'center', width: '50px' },
+    size: 50,
+  }),
+  columnHelper.accessor('agama' as any, {
+    id: 'agama',
+    header: 'Agama',
+    cell: (info) => info.getValue() || '-',
+    enableSorting: false,
+    meta: { width: '100px' },
+    size: 100,
+  }),
+  columnHelper.accessor('no_hp' as any, {
+    id: 'no_hp',
+    header: 'No. HP',
+    cell: (info) => info.getValue() || '-',
+    enableSorting: false,
+    meta: { width: '130px' },
+    size: 130,
+  }),
+])
+
+// --- DataTable ---
+const { table, loading, error, refresh, totalCount, pageCount, page, search } = useDataTable(
+  '/sdm/persons',
+  columns.value,
+  20,
+)
+
+const selected = ref<PersonRow | null>(null)
 </script>
 
 <template>
@@ -49,23 +73,39 @@ function badgeClass(status: PersonRow['status']) {
     <header class="flex items-center justify-between gap-3">
       <div>
         <h1 class="erp-page-title">SDM · Persons</h1>
-        <p class="erp-muted">Registry biodata karyawan. Data seed UI sampai endpoint list final tersedia.</p>
+        <p class="erp-muted">Master biodata karyawan. Server-side pagination via TanStack Table.</p>
       </div>
       <button v-if="can('sdm.persons.create')" class="erp-btn erp-btn--primary" type="button">Tambah Person</button>
     </header>
 
     <section class="erp-card">
-      <div class="erp-card__header">Daftar Person</div>
+      <div class="erp-card__header">
+        <span>Daftar Person ({{ totalCount }})</span>
+        <input
+          v-model="search"
+          class="erp-input erp-input--sm"
+          type="search"
+          placeholder="Cari nama..."
+          style="width: 200px"
+        />
+      </div>
       <div class="erp-card__body">
-        <DataTable :columns="columns" :rows="sortedRows" :sort="sort" :pagination="pagination" row-key="id" @sort="sort = $event">
-          <template #cell-noInduk="{ value }"><span>{{ formatNoInduk(String(value)) }}</span></template>
-          <template #cell-status="{ row }"><span class="erp-badge" :class="badgeClass(row.status)">{{ row.status }}</span></template>
-          <template #actions="{ row }"><button class="erp-btn erp-btn--ghost" type="button" @click="selected = row">View</button></template>
+        <DataTable :table="table" :loading="loading" :error="error" row-key="person_id" @retry="refresh">
+          <template #actions="{ row }">
+            <button class="erp-btn erp-btn--ghost erp-btn--sm" type="button" @click="selected = row">Detail</button>
+          </template>
         </DataTable>
+        <TablePagination
+          :page="page"
+          :page-count="pageCount"
+          :total-count="totalCount"
+          :loading="loading"
+          @page-change="table.setPageIndex($event)"
+        />
       </div>
     </section>
 
-    <div v-if="selected" class="erp-modal" role="dialog" aria-modal="true">
+    <div v-if="selected" class="erp-modal" role="dialog" aria-modal="true" @click.self="selected = null">
       <div class="erp-modal__panel">
         <div class="erp-modal__header">
           <h2 class="erp-modal__title">Detail Person</h2>
@@ -73,10 +113,12 @@ function badgeClass(status: PersonRow['status']) {
         </div>
         <div class="erp-modal__body">
           <dl class="erp-detail-grid">
-            <div><dt>No Induk</dt><dd>{{ formatNoInduk(selected.noInduk) }}</dd></div>
-            <div><dt>Nama</dt><dd>{{ selected.name }}</dd></div>
-            <div><dt>Org</dt><dd>{{ selected.org }}</dd></div>
-            <div><dt>Jabatan</dt><dd>{{ selected.position }}</dd></div>
+            <div><dt>No Induk</dt><dd>{{ formatNoInduk(selected.person_id) }}</dd></div>
+            <div><dt>Nama</dt><dd>{{ selected.nama }}</dd></div>
+            <div><dt>JK</dt><dd>{{ selected.jenkel === 'L' ? 'Laki-laki' : selected.jenkel === 'P' ? 'Perempuan' : '-' }}</dd></div>
+            <div><dt>Agama</dt><dd>{{ selected.agama || '-' }}</dd></div>
+            <div><dt>No. HP</dt><dd>{{ selected.no_hp || '-' }}</dd></div>
+            <div><dt>Email</dt><dd>{{ selected.email || '-' }}</dd></div>
           </dl>
         </div>
         <div class="erp-modal__footer"><button class="erp-btn" type="button" @click="selected = null">Tutup</button></div>
