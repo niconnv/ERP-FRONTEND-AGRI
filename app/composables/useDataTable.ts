@@ -50,7 +50,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
       const offset = page.value * pageSize
       let url = `${endpoint}?limit=${pageSize}&offset=${offset}`
       if (sorting.value.length > 0) {
-        const s = sorting.value[0]
+        const s = sorting.value[0]!
         url += `&sort=${s.id}&order=${s.desc ? 'desc' : 'asc'}`
       }
       if (search.value) {
@@ -74,7 +74,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
 
   // --- TanStack table instance ---
   const table = useVueTable<TData>({
-    get data() { return rows.value },
+    get data() { return rows.value as TData[] },
     columns,
     state: {
       get sorting() { return sorting.value },

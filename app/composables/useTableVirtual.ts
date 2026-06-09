@@ -18,7 +18,7 @@ export function useTableVirtual(
       estimateSize: () => estimateSize,
       overscan,
     })),
-  ) as Virtualizer<HTMLDivElement, Element>
+  )
 
   const virtualRows = computed(() => virtualizer.value.getVirtualItems())
   const totalSize = computed(() => virtualizer.value.getTotalSize())

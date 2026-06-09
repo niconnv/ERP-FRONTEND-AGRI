@@ -15,6 +15,7 @@ interface PersonRow {
   agama?: string | null | undefined
   no_hp?: string | null | undefined
   email?: string | null | undefined
+  [key: string]: unknown
 }
 
 const columnHelper = createColumnHelper<PersonRow>()
@@ -59,7 +60,7 @@ const columns = computed(() => [
 ])
 
 // --- DataTable ---
-const { table, loading, error, refresh, totalCount, pageCount, page, search } = useDataTable(
+const { table, loading, error, refresh, totalCount, pageCount, page, search } = useDataTable<PersonRow>(
   '/sdm/persons',
   columns.value,
   20,
