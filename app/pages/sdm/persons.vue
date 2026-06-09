@@ -3,12 +3,14 @@ import { createColumnHelper } from '@tanstack/vue-table'
 import { useDataTable } from '~/composables/useDataTable'
 import { useFormDialog } from '~/composables/useFormDialog'
 import { useColumnVisibility } from '~/composables/useColumnVisibility'
+import { useFilter } from '~/composables/useFilter'
 import { formatNoInduk } from '~/utils/format'
 import PersonFormDialog from '~/components/forms/PersonFormDialog.vue'
 
 definePageMeta({ permission: 'sdm.persons.view' })
 
 const { can } = usePermission()
+const { columnFilters, setFilter, getFilter } = useFilter()
 
 // --- Column helper + definitions ---
 interface PersonRow {
@@ -67,6 +69,7 @@ const { table, loading, error, refresh, totalCount, pageCount, page, search } = 
   '/sdm/persons',
   columns.value,
   20,
+  columnFilters as any,
 )
 
 // --- Column Visibility (FE07-07) ---
@@ -129,13 +132,26 @@ function handleEdit(row: any) {
     <section class="erp-card">
       <div class="erp-card__header">
         <span>Daftar Person ({{ totalCount }})</span>
-        <input
-          v-model="search"
-          class="erp-input erp-input--sm"
-          type="search"
-          placeholder="Cari nama..."
-          style="width: 200px"
-        />
+        <div class="flex items-center gap-2">
+          <!-- Jenkel filter (FE06-05) -->
+          <select
+            :value="getFilter('jenkel') as string ?? ''"
+            class="erp-input erp-input--sm"
+            style="width:110px"
+            @change="setFilter('jenkel', ($event.target as HTMLSelectElement).value || undefined)"
+          >
+            <option value="">Semua JK</option>
+            <option value="L">Laki-laki</option>
+            <option value="P">Perempuan</option>
+          </select>
+          <input
+            v-model="search"
+            class="erp-input erp-input--sm"
+            type="search"
+            placeholder="Cari nama..."
+            style="width: 200px"
+          />
+        </div>
       </div>
       <div class="erp-card__body">
         <DataTable :table="table" :loading="loading" :error="error" row-key="person_id" @retry="refresh">

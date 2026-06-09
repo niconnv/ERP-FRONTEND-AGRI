@@ -4,6 +4,7 @@ import {
   getSortedRowModel,
   getPaginationRowModel,
   type ColumnDef,
+  type ColumnFiltersState,
   type SortingState,
   type Table as TanStackTable,
 } from '@tanstack/vue-table'
@@ -13,7 +14,7 @@ import { useApi } from './useApi'
 // useDataTable — TanStack Table + server-side API wiring (FE06-01)
 //
 // Backend contract (handler.List via httpserver.List):
-//   GET {endpoint}?limit=&offset=&search=&sort=&order=
+//   GET {endpoint}?limit=&offset=&search=&sort=&order=&filter[col]=val
 //   Response: { data: TData[], meta: { pagination: { total, limit, offset, returned, has_more } } }
 //   useApi already unwraps the envelope → { data: TData[], meta: { pagination: {...} } }
 // ---------------------------------------------------------------------------
@@ -30,6 +31,7 @@ export function useDataTable<TData extends Record<string, unknown>>(
   endpoint: string,
   columns: ColumnDef<TData, any>[],
   pageSize = 20,
+  columnFilters?: Ref<ColumnFiltersState>,
 ) {
   // --- TanStack-managed reactive state ---
   const sorting = ref<SortingState>([])
@@ -55,6 +57,12 @@ export function useDataTable<TData extends Record<string, unknown>>(
       }
       if (search.value) {
         url += `&search=${encodeURIComponent(search.value)}`
+      }
+      // Append column filters as filter[col]=val (FE06-05)
+      if (columnFilters) {
+        for (const f of columnFilters.value) {
+          url += `&filter[${encodeURIComponent(f.id)}]=${encodeURIComponent(String(f.value))}`
+        }
       }
 
       // useApi returns { data: TData[], meta: { pagination: {...} } }
@@ -106,8 +114,9 @@ export function useDataTable<TData extends Record<string, unknown>>(
   })
 
   // auto-fetch on state changes
+  const filterWatch = computed(() => columnFilters ? JSON.stringify(columnFilters.value) : '')
   watch(
-    [() => page.value, () => JSON.stringify(sorting.value), () => search.value],
+    [() => page.value, () => JSON.stringify(sorting.value), () => search.value, filterWatch],
     refresh,
     { immediate: true, deep: false },
   )

@@ -3,12 +3,14 @@ import { createColumnHelper } from '@tanstack/vue-table'
 import { useDataTable } from '~/composables/useDataTable'
 import { useFormDialog } from '~/composables/useFormDialog'
 import { useColumnVisibility } from '~/composables/useColumnVisibility'
+import { useFilter } from '~/composables/useFilter'
 import { formatNoInduk, formatDate } from '~/utils/format'
 import PlacementFormDialog from '~/components/forms/PlacementFormDialog.vue'
 
 definePageMeta({ permission: 'sdm.placements.view' })
 
 const { can } = usePermission()
+const { columnFilters, setFilter, getFilter } = useFilter()
 
 // --- Column helper + definitions ---
 interface PlacementRow {
@@ -73,6 +75,7 @@ const { table, loading, error, refresh, totalCount, pageCount, page, search } = 
   '/sdm/placements',
   columns.value,
   20,
+  columnFilters as any,
 )
 
 // --- Column Visibility (FE07-07) ---
@@ -137,7 +140,17 @@ function handleTransfer(row: any) {
     </header>
 
     <section class="erp-card">
-      <div class="erp-card__header">Penempatan Aktif</div>
+      <div class="erp-card__header">
+        Penempatan Aktif
+        <input
+          :value="getFilter('unit_kerja') as string ?? ''"
+          class="erp-input erp-input--sm"
+          type="search"
+          placeholder="Filter unit..."
+          style="width:150px"
+          @input="setFilter('unit_kerja', ($event.target as HTMLInputElement).value || undefined)"
+        />
+      </div>
       <div class="erp-card__body">
         <DataTable :table="table">
           <template #actions="{ row }">

@@ -3,12 +3,14 @@ import { createColumnHelper } from '@tanstack/vue-table'
 import { useDataTable } from '~/composables/useDataTable'
 import { useFormDialog } from '~/composables/useFormDialog'
 import { useColumnVisibility } from '~/composables/useColumnVisibility'
+import { useFilter } from '~/composables/useFilter'
 import { formatNoInduk, formatDate } from '~/utils/format'
 import EmploymentFormDialog from '~/components/forms/EmploymentFormDialog.vue'
 
 definePageMeta({ permission: 'sdm.employments.view' })
 
 const { can } = usePermission()
+const { columnFilters, setFilter, getFilter } = useFilter()
 
 // --- Column helper + definitions ---
 interface EmploymentRow {
@@ -74,6 +76,7 @@ const { table, loading, error, refresh, totalCount, pageCount, page, search } = 
   '/sdm/employments',
   columns.value,
   20,
+  columnFilters as any,
 )
 
 // --- Column Visibility (FE07-07) ---
@@ -150,7 +153,20 @@ function badgeClass(status: string | null | undefined) {
     </header>
 
     <section class="erp-card">
-      <div class="erp-card__header">Riwayat Employment</div>
+      <div class="erp-card__header">
+        Riwayat Employment
+        <select
+          :value="getFilter('status_kerja') as string ?? ''"
+          class="erp-input erp-input--sm"
+          style="width:140px"
+          @change="setFilter('status_kerja', ($event.target as HTMLSelectElement).value || undefined)"
+        >
+          <option value="">Semua Status</option>
+          <option value="AKTIF">Permanent</option>
+          <option value="KONTRAK">Contract</option>
+          <option value="PROBATION">Probation</option>
+        </select>
+      </div>
       <div class="erp-card__body">
         <DataTable :table="table">
           <template #cell-status_kerja="{ row }">
