@@ -2,17 +2,23 @@
 //
 // Pattern: open() for create, edit(item) for edit mode, close() resets.
 // Handles mode detection, current item, and submit coordination.
+// FE08-08: Integrated toast notifications for user feedback.
+
+import { useUiStore } from '~/stores/ui'
 
 export type FormMode = 'create' | 'edit'
 
 export interface UseFormDialogOptions<T> {
   onSubmit?: (data: T, mode: FormMode) => Promise<void> | void
   onDelete?: (item: T) => Promise<void> | void
+  successMessage?: string | ((mode: FormMode) => string)
+  deleteMessage?: string
 }
 
 export function useFormDialog<T extends Record<string, unknown>>(
   options?: UseFormDialogOptions<T>,
 ) {
+  const uiStore = useUiStore()
   const isOpen = ref(false)
   const mode = ref<FormMode>('create')
   const currentItem = ref<T | null>(null)
@@ -47,9 +53,18 @@ export function useFormDialog<T extends Record<string, unknown>>(
     submitting.value = true
     try {
       await options.onSubmit(data, mode.value)
+      
+      // Show success toast
+      const message = typeof options.successMessage === 'function'
+        ? options.successMessage(mode.value)
+        : options.successMessage || (mode.value === 'create' ? 'Created successfully' : 'Updated successfully')
+      uiStore.success(message)
+      
       close()
-    } catch (error) {
-      // Error handling delegated to caller (toast/alert in component)
+    } catch (error: any) {
+      // Show error toast
+      const errorMsg = error?.message || error?.data?.message || 'Operation failed'
+      uiStore.error(errorMsg)
       throw error
     } finally {
       submitting.value = false
@@ -61,8 +76,16 @@ export function useFormDialog<T extends Record<string, unknown>>(
     deleting.value = true
     try {
       await options.onDelete(item)
+      
+      // Show success toast
+      const message = options.deleteMessage || 'Deleted successfully'
+      uiStore.success(message)
+      
       close()
-    } catch (error) {
+    } catch (error: any) {
+      // Show error toast
+      const errorMsg = error?.message || error?.data?.message || 'Delete failed'
+      uiStore.error(errorMsg)
       throw error
     } finally {
       deleting.value = false
