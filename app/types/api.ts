@@ -31,12 +31,33 @@ export interface ApiPagination {
 
 export interface ApiMeta {
   pagination?: ApiPagination
+  request_id?: string
   [key: string]: unknown
 }
 
 export interface ApiEnvelope<T> {
-  success: boolean
-  data: T | null
-  meta: ApiMeta | null
-  error: ApiError | null
+  data?: T | null
+  meta?: ApiMeta | null
+  error?: ApiError | null
+}
+
+export type ApiSuccessEnvelope<T> = ApiEnvelope<T> & {
+  data: T
+  error?: null
+}
+
+export type ApiErrorEnvelope = ApiEnvelope<never> & {
+  data?: null
+  error: ApiError
+}
+
+export function isApiErrorEnvelope(response: ApiEnvelope<unknown>): response is ApiErrorEnvelope {
+  return Boolean(response.error)
+}
+
+export type BackendAuthEnvelope<T> = ApiEnvelope<T>
+
+export function isApiSuccess<T>(envelope: ApiEnvelope<T>): envelope is ApiEnvelope<T> & { data: T } {
+  if (envelope.error) return false
+  return envelope.data !== undefined && envelope.data !== null
 }
